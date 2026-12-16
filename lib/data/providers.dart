@@ -1,0 +1,17 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../features/settings/pin_service.dart';
+import '../features/settings/settings_repository.dart';
+import 'app_database.dart';
+
+final databaseProvider = Provider<AppDatabase>((ref) {
+  final db = AppDatabase.defaults();
+  ref.onDispose(db.close);
+  return db;
+});
+
+final pinServiceProvider =
+    Provider<PinService>((ref) => PinService(ref.watch(databaseProvider)));
+
+final settingsRepositoryProvider = Provider<SettingsRepository>(
+    (ref) => SettingsRepository(ref.watch(databaseProvider)));
