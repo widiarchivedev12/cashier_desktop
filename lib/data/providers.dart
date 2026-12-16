@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/products/product_repository.dart';
 import '../features/settings/pin_service.dart';
 import '../features/settings/settings_repository.dart';
 import 'app_database.dart';
@@ -15,3 +16,6 @@ final pinServiceProvider =
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
     (ref) => SettingsRepository(ref.watch(databaseProvider)));
+
+final productRepositoryProvider = Provider<ProductRepository>(
+    (ref) => ProductRepository(ref.watch(databaseProvider)));
