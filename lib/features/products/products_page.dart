@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +10,7 @@ import '../../data/app_database.dart';
 import '../../data/providers.dart';
 import '../settings/owner_pin_gate.dart';
 import 'product_form.dart';
+import 'product_import.dart';
 import 'product_repository.dart';
 
 class ProductsPage extends ConsumerStatefulWidget {
@@ -29,6 +34,35 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
     } on DuplicateBarcodeException catch (e) {
       _toast('$e');
     }
+  }
+
+  Future<void> _downloadSample() async {
+    final saved = await FilePicker.saveFile(
+      fileName: 'contoh_produk.csv',
+      bytes: Uint8List.fromList(utf8.encode(sampleProductsCsv)),
+      mimeType: 'text/csv',
+    );
+    if (saved != null) _toast('Contoh file disimpan');
+  }
+
+  Future<void> _import() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['csv', 'xlsx'],
+    );
+    if (file == null) return;
+    final importer = ref.read(productImporterProvider);
+    final preview =
+        importer.parse(await file.readAsBytes(), fileName: file.name);
+    if (!mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => _ImportPreviewDialog(preview: preview),
+    );
+    if (confirmed != true) return;
+    final result = await importer.commit(preview);
+    _toast('Impor selesai: ${result.created} baru, ${result.updated} diperbarui, '
+        '${result.skipped} baris dilewati');
   }
 
   Future<void> _edit(Product p) async {
@@ -66,7 +100,22 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
   Widget build(BuildContext context) {
     final products = ref.watch(_productsProvider(_query));
     return Scaffold(
-      appBar: AppBar(title: const Text('Produk')),
+      appBar: AppBar(
+        title: const Text('Produk'),
+        actions: [
+          TextButton.icon(
+            onPressed: _downloadSample,
+            icon: const Icon(Icons.download),
+            label: const Text('Unduh contoh file'),
+          ),
+          TextButton.icon(
+            onPressed: _import,
+            icon: const Icon(Icons.upload_file),
+            label: const Text('Impor CSV/Excel'),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
@@ -130,3 +179,46 @@ final _productsProvider =
   final repo = ref.watch(productRepositoryProvider);
   return repo.watchActive().asyncMap((_) => repo.search(query));
 });
+
+class _ImportPreviewDialog extends StatelessWidget {
+  const _ImportPreviewDialog({required this.preview});
+  final ImportPreview preview;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Pratinjau impor'),
+      content: SizedBox(
+        width: 460,
+        height: 320,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('${preview.valid.length} baris siap diimpor, '
+                '${preview.errors.length} baris bermasalah'),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final e in preview.errors)
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.error_outline, color: Colors.red),
+                      title: Text(e.rowNumber == 0 ? e.message : 'Baris ${e.rowNumber}: ${e.message}'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+        FilledButton(
+          onPressed: preview.valid.isEmpty ? null : () => Navigator.pop(context, true),
+          child: const Text('Impor'),
+        ),
+      ],
+    );
+  }
+}
