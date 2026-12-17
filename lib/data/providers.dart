@@ -4,6 +4,7 @@ import '../features/products/product_import.dart';
 import '../features/products/product_repository.dart';
 import '../features/reports/report_repository.dart';
 import '../features/sales/sale_repository.dart';
+import '../features/settings/backup_service.dart';
 import '../features/settings/pin_service.dart';
 import '../features/settings/settings_repository.dart';
 import 'app_database.dart';
@@ -32,3 +33,6 @@ final saleRepositoryProvider = Provider<SaleRepository>(
 
 final reportRepositoryProvider = Provider<ReportRepository>(
     (ref) => ReportRepository(ref.watch(databaseProvider)));
+
+final backupServiceProvider = Provider<BackupService>(
+    (ref) => BackupService(ref.watch(databaseProvider)));

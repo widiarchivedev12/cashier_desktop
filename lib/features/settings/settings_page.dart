@@ -1,7 +1,11 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/providers.dart';
+import 'backup_service.dart';
 import 'owner_pin_gate.dart';
 import 'settings_repository.dart';
 
@@ -57,6 +61,63 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         .showSnackBar(const SnackBar(content: Text('Pengaturan disimpan')));
   }
 
+  void _toast(String message) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _exportBackup() async {
+    if (!await showOwnerPinGate(context, ref) || !mounted) return;
+    final now = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final name = 'kasir-backup-${now.year}${two(now.month)}${two(now.day)}'
+        '-${two(now.hour)}${two(now.minute)}.db';
+    final dir = Directory.systemTemp.createTempSync('kasir_export_');
+    try {
+      final temp = '${dir.path}${Platform.pathSeparator}$name';
+      await ref.read(backupServiceProvider).exportTo(temp);
+      final saved = await FilePicker.saveFile(
+        fileName: name,
+        bytes: await File(temp).readAsBytes(),
+      );
+      if (saved != null && mounted) _toast('Backup disimpan');
+    } catch (e) {
+      if (mounted) _toast('Gagal membuat backup: $e');
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['db'],
+    );
+    final path = file?.path;
+    if (path == null || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Pulihkan backup?'),
+        content: const Text(
+            'Semua data saat ini (produk, transaksi, pengaturan, dan PIN) '
+            'akan DIGANTI dengan isi file backup. Tindakan ini tidak bisa dibatalkan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ganti data')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (!await showOwnerPinGate(context, ref) || !mounted) return;
+    final result = await ref.read(backupServiceProvider).restoreFrom(path);
+    if (!mounted) return;
+    switch (result) {
+      case RestoreResult.ok:
+        _toast('Backup dipulihkan');
+      case RestoreResult.invalidFile:
+        _toast('File bukan backup kasir yang valid. Data tidak diubah');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -83,6 +144,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FilledButton(onPressed: _save, child: const Text('Simpan')),
+                ),
+                const Divider(height: 48),
+                Text('Backup', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('export-backup'),
+                      onPressed: _exportBackup,
+                      icon: const Icon(Icons.save_alt),
+                      label: const Text('Ekspor backup'),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('restore-backup'),
+                      onPressed: _restoreBackup,
+                      icon: const Icon(Icons.restore),
+                      label: const Text('Pulihkan backup'),
+                    ),
+                  ],
                 ),
               ],
             ),
