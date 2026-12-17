@@ -174,6 +174,14 @@ void main() {
       expect(sale.changeAmount, 0);
     });
 
+    test('itemsOf returns the sale lines in order', () async {
+      final sale = await sales.checkout(basic(),
+          method: PaymentMethod.qris, now: day1);
+      final items = await sales.itemsOf(sale.id);
+      expect(items.map((i) => i.nameSnapshot), ['Tracked', 'Untracked']);
+      expect(items.map((i) => i.qty), [2, 1]);
+    });
+
     test('byId returns sale or null', () async {
       final sale = await sales.checkout(basic(),
           method: PaymentMethod.qris, now: day1);

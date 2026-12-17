@@ -10,6 +10,7 @@ import '../products/product_repository.dart';
 import 'cart.dart';
 import 'cart_controller.dart';
 import 'checkout_dialog.dart';
+import 'receipt_actions.dart';
 import 'sale_repository.dart';
 
 class SalesPage extends ConsumerStatefulWidget {
@@ -140,6 +141,10 @@ class _SalesPageState extends ConsumerState<SalesPage> {
           ],
         ),
         actions: [
+          TextButton(
+              key: const Key('save-receipt-pdf'),
+              onPressed: () => saveReceiptPdf(context, ref, sale),
+              child: const Text('Simpan PDF')),
           FilledButton(
               autofocus: true,
               onPressed: () => Navigator.pop(ctx),

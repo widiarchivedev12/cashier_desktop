@@ -135,6 +135,11 @@ class SaleRepository {
   Future<Sale?> byId(int id) =>
       (_db.select(_db.sales)..where((t) => t.id.equals(id))).getSingleOrNull();
 
+  Future<List<SaleItem>> itemsOf(int saleId) => (_db.select(_db.saleItems)
+        ..where((t) => t.saleId.equals(saleId))
+        ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+      .get();
+
   Future<int> holdCart(Cart cart, {String? label}) async {
     if (cart.isEmpty) throw EmptyCartException();
     final trimmed = label?.trim();
