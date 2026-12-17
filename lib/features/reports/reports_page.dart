@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +10,7 @@ import '../../data/providers.dart';
 import '../sales/receipt_actions.dart';
 import '../sales/receipt_pdf.dart';
 import '../settings/owner_pin_gate.dart';
+import 'report_export.dart';
 import 'report_repository.dart';
 
 class _ReportData {
@@ -101,6 +105,7 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
         error: (e, _) => Center(child: Text('$e')),
         data: (d) => _ReportBody(
           data: d,
+          range: _range,
           onChanged: () => ref.invalidate(_reportProvider(_range)),
         ),
       ),
@@ -109,9 +114,25 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
 }
 
 class _ReportBody extends ConsumerWidget {
-  const _ReportBody({required this.data, required this.onChanged});
+  const _ReportBody(
+      {required this.data, required this.range, required this.onChanged});
   final _ReportData data;
+  final DateTimeRange range;
   final VoidCallback onChanged;
+
+  Future<void> _save(BuildContext context, String name, String mime,
+      Future<Uint8List> Function() build) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final saved = await FilePicker.saveFile(
+          fileName: name, bytes: await build(), mimeType: mime);
+      if (saved != null) {
+        messenger.showSnackBar(const SnackBar(content: Text('Laporan disimpan')));
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Gagal menyimpan laporan: $e')));
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,6 +140,34 @@ class _ReportBody extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Row(
+          children: [
+            OutlinedButton.icon(
+              key: const Key('export-xlsx'),
+              icon: const Icon(Icons.table_chart_outlined),
+              label: const Text('Ekspor Excel'),
+              onPressed: () => _save(
+                context,
+                'laporan-${periodLabel(range).replaceAll('/', '-').replaceAll(' ', '')}.xlsx',
+                'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                () => exportReportXlsx(data.summary, data.history, range),
+              ),
+            ),
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              key: const Key('export-pdf'),
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Ekspor PDF'),
+              onPressed: () => _save(
+                context,
+                'laporan-${periodLabel(range).replaceAll('/', '-').replaceAll(' ', '')}.pdf',
+                'application/pdf',
+                () => exportReportPdf(data.summary, data.history, range),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         Wrap(
           spacing: 12,
           runSpacing: 12,
