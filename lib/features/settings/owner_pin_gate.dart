@@ -116,3 +116,49 @@ class _PinDialogState extends State<_PinDialog> {
     );
   }
 }
+
+/// Shows [child] only after the owner PIN was entered. The lock is per widget
+/// instance, so leaving the page and coming back asks for the PIN again.
+class OwnerLock extends ConsumerStatefulWidget {
+  const OwnerLock({
+    super.key,
+    required this.title,
+    required this.buttonLabel,
+    required this.unlockKey,
+    required this.child,
+  });
+
+  final String title;
+  final String buttonLabel;
+  final Key unlockKey;
+  final Widget child;
+
+  @override
+  ConsumerState<OwnerLock> createState() => _OwnerLockState();
+}
+
+class _OwnerLockState extends ConsumerState<OwnerLock> {
+  bool _unlocked = false;
+
+  Future<void> _unlock() async {
+    if (await showOwnerPinGate(context, ref) && mounted) {
+      setState(() => _unlocked = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_unlocked) return widget.child;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: Center(
+        child: FilledButton.icon(
+          key: widget.unlockKey,
+          onPressed: _unlock,
+          icon: const Icon(Icons.lock_open),
+          label: Text(widget.buttonLabel),
+        ),
+      ),
+    );
+  }
+}

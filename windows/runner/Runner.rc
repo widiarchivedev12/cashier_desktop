@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "cashier_desktop" "\0"
+            VALUE "CompanyName", "Kasir Offline" "\0"
+            VALUE "FileDescription", "Kasir Offline" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "cashier_desktop" "\0"
+            VALUE "InternalName", "kasir_offline" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "cashier_desktop.exe" "\0"
-            VALUE "ProductName", "cashier_desktop" "\0"
+            VALUE "OriginalFilename", "kasir_offline.exe" "\0"
+            VALUE "ProductName", "Kasir Offline" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
