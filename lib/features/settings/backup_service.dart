@@ -6,9 +6,13 @@ import '../../data/app_database.dart';
 enum RestoreResult { ok, invalidFile }
 
 class BackupService {
-  BackupService(this._db);
+  BackupService(this._db, {this.onRestored});
 
   final AppDatabase _db;
+
+  /// Called after a successful restore, e.g. to drop in-memory state (the open
+  /// cart) that refers to rows the restore just replaced.
+  final void Function()? onRestored;
 
   /// Tables a backup must contain. Order = insert order (parents first).
   static const _required = ['products', 'sales', 'sale_items', 'app_settings'];
@@ -66,6 +70,7 @@ class BackupService {
         }
       });
       _db.markTablesUpdated(_db.allTables);
+      onRestored?.call();
       return RestoreResult.ok;
     } catch (_) {
       return RestoreResult.invalidFile;

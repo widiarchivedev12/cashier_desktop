@@ -169,6 +169,34 @@ void main() {
     expect(unsupported.errors, isNotEmpty);
   });
 
+  group('willChangePrices (decides whether the owner PIN is needed)', () {
+    setUp(() async {
+      await repo.create(const ProductInput(
+          name: 'Lama', barcode: '8991234567890', sellPrice: 1000, costPrice: 500));
+    });
+
+    test('true when an existing product gets a different sell price', () async {
+      final p = importer.parse(csv('${header}Lama,8991234567890,2000,500,0,0'),
+          fileName: 'a.csv');
+      expect(await importer.willChangePrices(p), isTrue);
+    });
+
+    test('true when only the cost price differs', () async {
+      final p = importer.parse(csv('${header}Lama,8991234567890,1000,900,0,0'),
+          fileName: 'a.csv');
+      expect(await importer.willChangePrices(p), isTrue);
+    });
+
+    test('false when prices are unchanged or the products are new', () async {
+      final same = importer.parse(csv('${header}Lama,8991234567890,1000,500,0,0'),
+          fileName: 'a.csv');
+      expect(await importer.willChangePrices(same), isFalse);
+      final fresh = importer.parse(csv('${header}Baru,8992345678901,9999,500,0,0'),
+          fileName: 'a.csv');
+      expect(await importer.willChangePrices(fresh), isFalse);
+    });
+  });
+
   test('commit is atomic: nothing saved if a write fails midway', () async {
     final preview = importer.parse(
         csv('${header}A,8991234567890,1000,500,0,0\nB,8992345678901,1000,500,0,0'),

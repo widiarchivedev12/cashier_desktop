@@ -59,7 +59,10 @@ class _ProductsPageState extends ConsumerState<ProductsPage> {
       context: context,
       builder: (_) => _ImportPreviewDialog(preview: preview),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    if (await importer.willChangePrices(preview)) {
+      if (!mounted || !await showOwnerPinGate(context, ref)) return;
+    }
     final result = await importer.commit(preview);
     _toast('Impor selesai: ${result.created} baru, ${result.updated} diperbarui, '
         '${result.skipped} baris dilewati');

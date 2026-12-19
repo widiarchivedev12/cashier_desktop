@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../features/products/product_import.dart';
+import '../features/sales/cart_controller.dart';
 import '../features/products/product_repository.dart';
 import '../features/reports/report_repository.dart';
 import '../features/sales/sale_repository.dart';
@@ -34,5 +35,7 @@ final saleRepositoryProvider = Provider<SaleRepository>(
 final reportRepositoryProvider = Provider<ReportRepository>(
     (ref) => ReportRepository(ref.watch(databaseProvider)));
 
-final backupServiceProvider = Provider<BackupService>(
-    (ref) => BackupService(ref.watch(databaseProvider)));
+final backupServiceProvider = Provider<BackupService>((ref) => BackupService(
+      ref.watch(databaseProvider),
+      onRestored: () => ref.read(cartControllerProvider.notifier).clear(),
+    ));

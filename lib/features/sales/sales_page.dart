@@ -45,22 +45,26 @@ class _SalesPageState extends ConsumerState<SalesPage> {
       _refocus();
       return;
     }
+    // Clear before the lookup: a scanner may already be typing the next code.
+    _search.clear();
     final result = await ref.read(cartControllerProvider.notifier).submitQuery(q);
     if (!mounted) return;
     switch (result) {
       case ScanAdded():
-        _search.clear();
+        break;
       case ScanNotFound():
         if (looksLikeBarcode(q)) {
           await _offerAddProduct(q);
         } else {
+          _search.text = q; // let the person fix the typo
           _toast('Produk "$q" tidak ditemukan');
         }
       case ScanMultiple(:final products):
         final picked = await _pickProduct(products);
         if (picked != null) {
           ref.read(cartControllerProvider.notifier).add(picked);
-          _search.clear();
+        } else {
+          _search.text = q;
         }
     }
     _refocus();
@@ -92,7 +96,6 @@ class _SalesPageState extends ConsumerState<SalesPage> {
             ..where((t) => t.id.equals(id)))
           .getSingle();
       ref.read(cartControllerProvider.notifier).add(product);
-      _search.clear();
     } on DuplicateBarcodeException catch (e) {
       _toast('$e');
     }

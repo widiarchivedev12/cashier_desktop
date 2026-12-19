@@ -70,6 +70,22 @@ class ProductImporter {
     return _validate(rows);
   }
 
+  /// True when committing would change the price of an existing product.
+  /// Price changes need the owner PIN, in the import just like in the form.
+  Future<bool> willChangePrices(ImportPreview p) async {
+    for (final row in p.valid) {
+      final barcode = row.input.barcode;
+      if (barcode == null) continue;
+      final existing = await _repo.findByBarcode(barcode);
+      if (existing != null &&
+          (existing.sellPrice != row.input.sellPrice ||
+              existing.costPrice != row.input.costPrice)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   Future<ImportResult> commit(ImportPreview p) async {
     var created = 0, updated = 0;
     await _db.transaction(() async {

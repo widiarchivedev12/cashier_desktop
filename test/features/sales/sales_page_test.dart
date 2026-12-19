@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cashier_desktop/data/app_database.dart';
 import 'package:cashier_desktop/data/providers.dart';
 import 'package:cashier_desktop/features/products/product_repository.dart';
@@ -61,6 +63,35 @@ void main() {
     expect(find.text('Mie Goreng'), findsOneWidget);
     expect(tester.widget<TextField>(searchField).controller!.text, isEmpty);
     expect(tester.widget<TextField>(searchField).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('field is cleared immediately so a fast second scan cannot append',
+      (tester) async {
+    await seed(tester);
+    final gate = Completer<void>();
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(overrides: [
+      databaseProvider.overrideWithValue(db),
+      productRepositoryProvider.overrideWithValue(_SlowRepo(db, gate.future)),
+    ]);
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: SalesPage()),
+    ));
+
+    await tester.enterText(searchField, '8991234567890');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    // The lookup is still pending, yet the field must already be empty.
+    expect(tester.widget<TextField>(searchField).controller!.text, isEmpty);
+
+    gate.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(container.read(cartControllerProvider).lines.length, 1);
   });
 
   testWidgets('scanning the same barcode twice increments qty', (tester) async {
@@ -205,4 +236,15 @@ void main() {
     expect(find.text('Pembayaran'), findsOneWidget);
     expect(container.read(cartControllerProvider).isEmpty, isFalse);
   });
+}
+
+class _SlowRepo extends ProductRepository {
+  _SlowRepo(super.db, this._gate);
+  final Future<void> _gate;
+
+  @override
+  Future<Product?> findByBarcode(String barcode) async {
+    await _gate;
+    return super.findByBarcode(barcode);
+  }
 }

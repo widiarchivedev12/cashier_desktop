@@ -193,6 +193,20 @@ void main() {
     await expectTargetUntouched();
   });
 
+  test('onRestored runs after a successful restore only', () async {
+    var calls = 0;
+    final service = BackupService(target, onRestored: () => calls++);
+    final good = path('backup.db');
+    await BackupService(source).exportTo(good);
+    final bad = path('bad.db');
+    File(bad).writeAsStringSync('nope');
+
+    expect(await service.restoreFrom(bad), RestoreResult.invalidFile);
+    expect(calls, 0);
+    expect(await service.restoreFrom(good), RestoreResult.ok);
+    expect(calls, 1);
+  });
+
   test('restore from the same data twice works (idempotent)', () async {
     final file = path('backup.db');
     await BackupService(source).exportTo(file);
